@@ -3,6 +3,11 @@
 Goal: use voice input (STT) and voice output (TTS) in Open WebUI from a phone on the
 local network.
 
+Status: phase 1 is deployed. `hosts/donnager/caddy.nix` fronts Open WebUI at
+`https://donnager.lan` with Caddy's internal CA, and `openwebui.nix` sets
+`WHISPER_MODEL=base` / `WHISPER_COMPUTE_TYPE=int8`. CA trust on the phones and
+TTS output are still manual choices.
+
 ## Why a reverse proxy (Caddy) is needed
 
 Phone browsers (iOS Safari, Android Chrome) only expose the microphone
@@ -15,9 +20,10 @@ public domain needed on a NATed LAN.
 
 ## Verified facts (2026-10-06)
 
-- nixpkgs `open-webui` 0.11.x **bundles `faster-whisper`** (checked in the nixpkgs
-  package definition). Open WebUI's local STT therefore works with no extra
-  services and no Ollama. The current setup (`ENABLE_OLLAMA_API="False"`,
+- nixpkgs `open-webui` bundles `faster-whisper` (checked in the nixpkgs package
+  definition at 0.11.x; the deployed 0.12.3 package still carries it). Open
+  WebUI's local STT therefore works with no extra services and no Ollama. The
+  current setup (`ENABLE_OLLAMA_API="False",
   `OPENAI_API_BASE_URL` → llama-server) is the supported "no Ollama" scenario.
 - STT env vars (docs.openwebui.com, env-configuration reference):
   - `AUDIO_STT_ENGINE` — empty (default) = local Whisper (faster-whisper, int8)
@@ -38,33 +44,33 @@ public domain needed on a NATed LAN.
   + preStart migration). The `dataDir` env var currently set in `openwebui.nix`
   is a no-op (the real var is `DATA_DIR`); harmless, candidate for cleanup.
 
-## Plan
+## Implemented setup (phase 1) and remaining plan
 
-### Phase 1 — voice input
+### Phase 1 — voice input (Caddy and Whisper are deployed)
 
-1. New `hosts/donnager/caddy.nix`:
+1. `hosts/donnager/caddy.nix`:
 
    ```nix
-   { config, pkgs, lib, ... }:
+   { config, ... }:
    {
      services.caddy = {
        enable = true;
        openFirewall = true;
        virtualHosts."donnager.lan" = {
-         extraConfig = "tls internal";
-         locations."/" = {
-           proxyPass = "http://127.0.0.1:3000";
-         };
+         extraConfig = ''
+           tls internal
+           reverse_proxy 127.0.0.1:3000
+         '';
        };
      };
    }
    ```
 
-   Hostname TBD: `donnager.lan` only if the LAN DNS (AdGuard LXC at
-   192.168.68.3) resolves it. Fallback: raw site address `:8443` on the box IP
-   via `extraConfig` (URL becomes `https://192.168.68.x:8443/`).
+   Hostname is `donnager.lan`: AdGuard at 192.168.68.3 maps it to the static
+   `192.168.68.128` (see `hosts/donnager/default.nix`). No fallback site is
+   configured.
 
-   Import it in `hosts/donnager/default.nix`.
+   It is imported in `hosts/donnager/default.nix`.
 
 2. `openwebui.nix` environment additions:
 
@@ -111,6 +117,6 @@ Options, in order of effort:
 
 ## Open questions
 
-- Which hostname resolves on the LAN (AdGuard `.lan` records vs raw IP:port)?
-- Whisper model size: `base` (fast) vs `small` (better accuracy)?
+- CA trust: confirm Caddy's internal CA is accepted on each phone.
+- Whisper `base` is deployed; try `small` only if accuracy is poor.
 - TTS: start with Browser Kokoro, or go straight to a server-side TTS service?

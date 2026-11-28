@@ -6,7 +6,7 @@ local LLM inference server.
 ## Hardware
 
 - Mac Pro 7,1 (2019), T2 chip — T2-patched kernel 6.18.44 via `nixos-hardware` `apple-t2`
-- NVIDIA CMP 170HX 64 GB — the inference card. Driver pinned at 610.57.04 with the cmpunlocker patches (`hosts/donnager/nvidia.nix`, docs/cmp170hx.md); llama-server runs `--device CUDA0`, strata is a CUDA build
+- NVIDIA CMP 170HX 64 GB — the inference card. Driver pinned at 610.57.04 with the cmpunlocker patches (`hosts/donnager/nvidia.nix`, docs/cmp170hx.md); strata and Maya are CUDA builds
 - AMD Radeon Pro Vega II — used by nothing. `hosts/donnager/gpu.nix` no longer configures AMD/RADV and mesa is out of the closure; the card is being sold
 - Wired 10GbE, behind a NAT router (the LAN is the trust boundary)
 
@@ -16,27 +16,24 @@ local LLM inference server.
 |------------|------|--------------------------------------------------------------|
 | SSH        | 22   | keys only, no root login                                     |
 | open-webui | 3000 | browser UI, password auth, web search via searxng            |
+| caddy      | 443  | `tls internal` front for `https://donnager.lan`; phone mic needs HTTPS |
 | mcp-nixos  | 8001 | NixOS MCP server (HTTP), for pi on the LAN                  |
 | searxng    | 8888 | private metasearch; secret key via agenix, limiter off       |
-| llama-swap | 9292 | model router for `llama-server` (CUDA); OpenAI-compatible    |
-| strata     | 8081 | second inference server, out-of-tree build (docs/strata.md)  |
+| fortytwo   | 4242 | local answer engine (LLM + SearXNG)                          |
+| strata     | 8081 | fallback inference server, out-of-tree build (docs/strata.md) |
 | maya       | 8080 | Project Maya: Hy4-Flash + Qwen-3.8-Flash-Next in one engine, out-of-tree build (docs/maya.md) |
 | open-terminal | 8000 | agent computer for Open WebUI; 127.0.0.1 only, no open port |
 
-Models live in `/var/lib/llama/models/` (not in git — see `.gitignore`);
-Maya's models live in `/home/maya/models` (~245 GB measured for both model sets,
-on `nvme0n1p4`).
-llama-swap unloads models after 15 min idle to free VRAM; each model pins its
-own context size / quantization / chat template (Qwen uses the pinned
-froggeric fixed chat template, fetched by hash).
+Strata's GGUFs live in `/var/lib/llama/models/` (not in git — see
+`.gitignore`); Maya's models live in `/home/maya/models` (~245 GB measured for
+both model sets, on `nvme0n1p4`).
 
-**One big model at a time.** strata, llama-swap and maya `Conflicts=` each
-other: the card and the 94 GB of RAM only hold one of them. Which one boots is
-`services.strata.enable` (`hosts/donnager/maya.nix` gates its `wantedBy` on the
-negation, so `services.maya.enable = true` only installs the unit) plus a
-rebuild; `systemctl start strata` (or
-`maya`, or `llama-swap`) is the one-command swap without a rebuild — it stops
-the other. Expect minutes either way: Maya's pinned expert tier is capped at
+**One big model at a time.** strata and Maya `Conflicts=` each other: the card
+and the 94 GB of RAM only hold one. Maya boots by default
+(`services.strata.enable = false`); setting it to `true` gives strata the boot
+slot. Both units stay installed: `systemctl start strata` (or `maya`) is the
+one-command swap without a rebuild, and it stops the other. Expect minutes
+either way: Maya's pinned expert tier is capped at
 58 GiB by `services.maya.ramTierMaxGb` (docs/maya.md §4.5 explains the number), it
 still wants the rest of the pool through the page cache, and it takes minutes to
 load and to hand the card back (docs/maya.md §4.4). strata's park/checkpoint path
@@ -86,8 +83,8 @@ T2 kernel (6.18.44 is the last 6.18.y the t2linux patches apply to). Named
 updates only, each as its own commit:
 
 ```sh
-nix flake update llmNixpkgs   # open-terminal today; open-webui / llama-cpp-cuda later
-nix flake update nixpkgs      # full userspace bump: llama-cpp, mesa, python, open-webui
+nix flake update llmNixpkgs   # open-terminal today; open-webui later
+nix flake update nixpkgs      # full userspace bump: mesa, python, open-webui
 ```
 
 Unfree packages (open-webui, the NVIDIA driver) are not in cache.nixos.org, so
@@ -110,9 +107,12 @@ activation using the machine's SSH host private key (module default identity).
 The public keys in `secrets/secrets.nix` are safe to share.
 
 ```sh
-# add a new secret
-RULES=./secrets/secrets.nix nix run github:ryantm/agenix -- -e secrets/<name>.age
+# add a new secret (agenix 0.18 resolves the name from secrets/secrets.nix's dir)
+AGENIX_RULES=./secrets/secrets.nix nix run github:ryantm/agenix -- -e <name>.age
 
 # read one back (on donnager)
 sudo nix run github:ryantm/agenix -- -d secrets/<name>.age
 ```
+
+Secrets: `searxng.age`, `open-terminal.age` and `maya-api-key.age` (the last one
+is an `OPENAI_API_KEY=<key>` EnvironmentFile used by Open WebUI's Maya provider).

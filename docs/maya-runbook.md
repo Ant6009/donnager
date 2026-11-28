@@ -13,22 +13,22 @@ Last checked on donnager: 2026-11-20, Maya `v1.1.69` at `/home/maya/src`,
 | port | 8081 | 8080 |
 | engine | `/var/lib/strata/src/engine/strata` | `/home/maya/src/build/maya-hy4`, `.../build/strata_engine` |
 | model the API takes | `qwen3.8-flash-next-iq3_xxs` | `hy4-flash`, `cyber-frost-3.8-ps` |
-| config file | `/var/lib/strata/src/strata-iq3_xxs.json` | `/home/maya/src/maya-hy4-flash-maya-m.json`, `/home/maya/src/maya-cyber-frost.json` |
+| config file | `/var/lib/strata/src/strata-iq3_xxs.json` | `/home/maya/src/maya-hy4-flash-maya-xs.json` (default), `/home/maya/src/maya-hy4-flash-maya-m.json`, `/home/maya/src/maya-cyber-frost.json` |
 | models on disk | `/var/lib/llama/models/Qwen3.8flash` | `/home/maya/models/Hy4-Flash-Maya-M` 132 GB, `/home/maya/models/CYBER-FROST-3.8-PS` 113 GB |
 | RAM held while loaded | 61.6 GiB (`MemoryCurrent`) | capped at 58 GiB by `MAYA_RAM_TIER_MAX_GB` (see §4) |
 | card held while loaded | ~49-50 GiB | Hy4 alone: to be measured; it got 15.1 GiB when strata was also up |
 | context its config asks for | 229376 | `hy4-flash` 32768, `cyber-frost-3.8-ps` 262144 with `--kv int8` |
 | API key | `~/.pi/agent/auth.json` → `strata` | `/home/maya/maya-api.key`, same value under `maya` in `~/.pi/agent/auth.json` |
 
-One of them runs at a time: `strata.service`, `llama-swap.service` and
-`maya.service` carry `Conflicts=` for each other, so starting one stops another.
+One of them runs at a time: `strata.service` and `maya.service` carry
+`Conflicts=` for each other, so starting one stops another.
 
 ## 1. Look at the box first
 
 On donnager:
 
 ```sh
-systemctl is-active strata maya llama-swap
+systemctl is-active strata maya
 pi-backend                       # what pi is set to (rocinante)
 free -g | head -2
 nvidia-smi --query-gpu=memory.used,memory.free --format=csv,noheader
@@ -91,7 +91,7 @@ pi --provider maya --model hy4-flash
 
 Both model entries and their context windows are in `~/.pi/agent/models.json`,
 and they now match what the configs on the box actually ask for: `hy4-flash`
-32768 (`maya-hy4-flash-maya-m.json`), `cyber-frost-3.8-ps` 262144
+32768 (`maya-hy4-flash-maya-xs.json`), `cyber-frost-3.8-ps` 262144
 (`maya-cyber-frost.json`, `--kv int8`). If you change one, change the other in
 the same minute (§4.2). `sudo` is needed to read them: `/home/maya` is `0700`, and
 a `sudo ls /home/maya/src/maya-*.json` fails because the glob is expanded by your
@@ -116,7 +116,7 @@ time.
    `from the machine settings file: MAYA_RAM_TIER_MAX_GB=62`). A number above
    free RAM is **refused** by Maya and it falls back to its own choice.
 2. **Context length** - edit `"--max-context", "32768"` in the config Maya wrote
-   (`maya-hy4-flash-maya-m.json`), to 65536 or 131072, and update the matching
+   (`maya-hy4-flash-maya-xs.json`), to 65536 or 131072, and update the matching
    `contextWindow` in `~/.pi/agent/models.json`. Hy4's KV is int8: at 32768 the
    cache is 0.73 GB, and the engine's own line said F16 rows at 32768 would not
    fit beside the dense parts. CYBER-FROST is already configured at 262144 with
@@ -165,11 +165,11 @@ that would otherwise hold experts.
 
 ## 6. Make the switch permanent
 
-`hosts/donnager/default.nix` currently has `services.maya.enable = true` and
-`services.strata.enable = true`. The boot slot belongs to whichever of these owns
-it: `services.strata.enable = true` boots strata, and Maya's unit is installed
-but not `wantedBy` (`hosts/donnager/maya.nix` gates `wantedBy` on
-`!config.services.strata.enable`). To make Maya the boot backend:
+`hosts/donnager/default.nix` has `services.maya.enable = true` and
+`services.strata.enable = false`, so Maya is the boot backend. Setting strata to
+`true` gives it the boot slot back; its unit stays installed either way
+(`hosts/donnager/maya.nix` gates `wantedBy` on
+`!config.services.strata.enable`). To put Maya back on the boot slot:
 
 ```nix
 services.strata.enable = false;   # maya is already true
@@ -203,8 +203,8 @@ curl -s -N  -H "Authorization: Bearer $KEY" http://127.0.0.1:8080/models/sse   #
 
 Or just send the other model name in the request - a request for a model that is
 not loaded swaps to it, and the first token waits for the load. Only one is
-resident at a time: Hy4 Maya-M wants ~76 GB of RAM+VRAM and CYBER-FROST wants
-~84 GB, and the machine has 94 GiB.
+resident at a time: Hy4 XS (the default now) wants ~52 GB of RAM+VRAM, Maya-M
+~76 GB, and CYBER-FROST ~84 GB, against 94 GiB of host RAM.
 
 ## 9. If it does not come up
 

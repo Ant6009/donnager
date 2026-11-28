@@ -1,15 +1,17 @@
 # Running Strata (Qwen3.8-Flash-Next) on donnager — work plan
 
-Status: **deployed**. `services.strata.enable = true`, the unit is active on
-donnerger, pictures are on (`--vision gpu`), and the 256K numbers in §4.5 are
+Status: **deployed as the fallback**. The unit is installed and starts by hand;
+`services.strata.enable = false` means Maya owns the boot slot. Pictures are on
+(`--vision gpu`), and the 256K numbers in §4.5 are
 measured (2026-11-03). The §5 stage-2 env switches are still commented out in
 `hosts/donnager/strata.nix` pending that baseline, and §9's open items stand.
 Research current as of 2026-10-29 against Strata `main` at `46c152a`
 (2026-10-28) and the sm_80 tuning data from issue #3712 / PR #3779.
 
-2026-11-20: Project Maya (docs/maya.md) is the alternative host for the same
-QFN model, on port 8080, with Hy4-Flash beside it. §4.3/§4.4 now describe three
-backends; strata stays enabled until Maya is measured on this card.
+2026-11-28: Project Maya (docs/maya.md) is the default backend on port 8080,
+with Hy4-Flash beside the same QFN model. llama-swap and port 9292 are gone;
+older sections that mention it are historical and kept for the model-path and
+benchmark record.
 Quant: **IQ3_XXS** (decided 2026-11-03); the model pack is local at
 `/var/lib/llama/models/Qwen3.8flash`.
 Companion to `docs/cmp170hx.md` (the card it runs on); assumes that plan's

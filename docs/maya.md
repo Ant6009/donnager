@@ -1,8 +1,10 @@
 # Running Project Maya (Hy4-Flash + Qwen-3.8-Flash-Next) on donnager — work plan
 
-Status: **written, not run**. `hosts/donnager/maya.nix` ships with
-`services.maya.enable = false`, strata stays on. Nothing is downloaded or
-built until §4.2 has been run by hand on donnager.
+Status: **deployed (2026-11-20)**. `services.maya.enable = true` installs the
+unit; `services.strata.enable = true` still owns the boot slot. Both model
+configs, the 58 GiB tier cap and `idle_unload_s = 900` are on the box. The unit
+boots the Maya-XS pack; Maya-M remains selectable via
+`services.maya.startConfig`. Sections 4-6 are the install record.
 
 Research current as of 2026-11-20 against Project Maya `main` at
 `e9cb6510e0922ca608bc3df18507a147670766a4` (tag `v1.1.69`), cloned to
@@ -76,13 +78,13 @@ fit. Disk for Maya-M: **~141 GB**. CYBER-FROST is one 112.5 GB GGUF plus its
 0.9 GB mmproj: **~113 GB**. Both together, ~254 GB, which is why
 `--models-dir` points at `/home` and not at `/`.
 
-**Maya-M is the pick.** Everything that is not a routed expert needs ~11 GiB of
-VRAM at a 32K context, so the card has ~52 GiB for the expert pool and Maya-M's
-76 GB set is nearly all resident: only a slice lands in the RAM tier. Maya-L
-fits the pool but parks ~40 GB of experts out of VRAM. Both are inside what the
-box can hold; M is the speed choice, L is the quality choice, and switching
-between two Hy4 sizes is `--setup --hy4-quant maya-l` later (same model name,
-same config).
+Maya-M was the pick from the paper sizes. Everything that is not a routed
+expert needs ~11 GiB of VRAM at a 32K context, so the card has ~52 GiB for the
+expert pool and Maya-M's 76 GB set is nearly all resident. On this box, though,
+Maya-M measured 9.1 tok/s decode with 4,879 of 20,992 experts on the CPU lane,
+while Maya-XS measured 37.9 tok/s (§5); XS is now the default `startConfig`.
+Maya-L fits the pool but parks ~40 GB of experts out of VRAM. Switching Hy4
+sizes later is `--setup --hy4-quant maya-l` (same model name, same config).
 
 ## 3. The PCIe link is the open question
 
@@ -242,25 +244,24 @@ numbers - for Maya-M: 131.8 GB in 2 files, the second one shared with Maya-XS
 `curl` commands it uses. Measured throughput here: 113 MB/s, 2 files at once,
 18 minutes for 132 GB.
 
-### 4.3 NixOS module `hosts/donnager/llama-swap.nix`, `strata.nix`, `maya.nix`
+### 4.3 NixOS modules `strata.nix` and `maya.nix`
 
-`hosts/donnager/maya.nix`: `services.maya.enable` (default **false**),
-`srcDir` (`/home/maya/src`), `modelsDir` (`/home/maya/models`), `startConfig`
-(`maya-hy4-flash.json`). The unit is upstream's own systemd shape:
+`hosts/donnager/maya.nix`: `services.maya.enable` (set **true** in
+`hosts/donnager/default.nix`), `srcDir` (`/home/maya/src`), `modelsDir`
+(`/home/maya/models`), `startConfig` (`maya-hy4-flash-maya-xs.json` by default).
+The unit is upstream's own systemd shape:
 
 ```nix
-ExecStart = "/home/maya/src/maya.sh --config /home/maya/src/maya-hy4-flash.json";
+ExecStart = "/home/maya/src/maya.sh --config /home/maya/src/maya-hy4-flash-maya-xs.json";
 ```
 
-**Who owns the boot slot.** The repo's existing rule is kept: `services.strata.enable`
-alone decides what boots (`hosts/donnager/llama-swap.nix` gates its `wantedBy` the
-same way). `services.maya.enable = true` only **installs** the unit; its
-`wantedBy` is `lib.mkIf (!config.services.strata.enable) [ "multi-user.target" ]`.
-So Maya is installed now and starts at boot only when strata is switched off.
-Moving to it afterwards is either that one flag plus a rebuild, or nothing at all:
-`systemctl start maya` stops strata through `Conflicts=`. Verified by eval:
-with both flags on, `wantedBy` is empty for maya and `multi-user.target` for
-strata.
+**Who owns the boot slot.** `services.strata.enable` is now a boot-slot flag,
+not an install flag: `false` drops only strata's `wantedBy` and leaves its unit
+startable by hand. Maya's `wantedBy` is
+`lib.mkIf (!config.services.strata.enable) [ "multi-user.target" ]`, so Maya
+boots with `services.strata.enable = false`. To give the boot slot back to
+strata, set it to `true` and rebuild. Either way `systemctl start maya` /
+`systemctl start strata` swaps without a rebuild through `Conflicts=`.
 
 **The guard that makes installing early safe.** `unitConfig.ConditionPathExists =
 "/home/maya/src/maya.sh"`. Without it, an enabled Maya on a box where §4.2 has not
@@ -289,10 +290,9 @@ strata until you start it again.
   `hosts/donnager/strata.nix`.
 - `LimitMEMLOCK = "infinity"` for the pinned expert tier, same as strata's PLE
   table. **Not measured for Maya yet** (§5).
-- `conflicts = [ "strata.service" "llama-swap.service" ]`, and the reverse in
-  `strata.nix` and `llama-swap.nix`: Maya pins "most of the free RAM (all but
-  about 6 GB)" for its expert tier while strata alone is 56.4 GiB RSS of
-  94 GiB, so no two of these run at once.
+- `conflicts = [ "strata.service" ]`, mirrored in `strata.nix`: Maya pins
+  "most of the free RAM (all but about 6 GB)" for its expert tier while strata
+  alone is 56.4 GiB RSS of 94 GiB, so the two never run at once.
 - `systemd.tmpfiles.rules` create `/home/maya` (0750 maya:maya) and
   `modelsDir` at activation.
 
@@ -306,13 +306,13 @@ the service runs the out-of-tree engine.
 Both flag states were checked with `nix eval` (2026-11-20), not just written:
 with `enable = false` the `maya` user, `/home/maya`, `/home/maya/models`,
 `/etc/maya/setup.sh` and port 8080 exist and no unit does, `strata` is
-untouched (`wantedBy` stays empty on llama-swap, `conflicts` on strata is
-`[ "llama-swap.service" ]`); with `enable = true` the unit resolves to
-`ExecStart = /home/maya/src/maya.sh --config /home/maya/src/maya-hy4-flash.json`,
+untouched (`wantedBy` is `[]` for strata, its unit is still installed); with
+`enable = true` the unit resolves to
+`ExecStart = /home/maya/src/maya.sh --config /home/maya/src/maya-hy4-flash-maya-xs.json`,
 `Environment = [ HOME=/home/maya LD_LIBRARY_PATH=/run/opengl-driver/lib ]`,
 `TimeoutStartSec 3600`, `TimeoutStopSec 600`, `LimitMEMLOCK infinity`,
-`conflicts = [ strata.service llama-swap.service ]`, and llama-swap gains the
-`maya.service` conflict. That eval is also what caught the module-merge trap
+`conflicts = [ strata.service ]`, and strata gains the `maya.service`
+conflict. That eval is also what caught the module-merge trap
 recorded at the top of `hosts/donnager/maya.nix`.
 
 ### 4.4 Switching
@@ -340,23 +340,23 @@ sessions instead of holding 76 GB of pinned tier overnight.
   and `cyber-frost-3.8-ps` at 131072 (**placeholder** — set it to what the CYBER-FROST
   setup writes), the key in
   `~/.pi/agent/auth.json` as `{"maya":{"type":"api_key","key":"..."}}` (0600,
-  outranks env vars), and `~/.local/bin/pi-backend [llama-swap|strata|maya|maya-qwen]`
+  outranks env vars), and `~/.local/bin/pi-backend [strata|maya|maya-qwen]`
   sets the default for a NEW session (`maya` → `hy4-flash`, `maya-qwen` →
   `cyber-frost-3.8-ps`); `pi --provider maya --model hy4-flash` is the immediate
   form. 8080 answers as soon as Maya is started (`systemctl start maya`, or
-  `cd /home/maya/src && ./maya.sh --config maya-hy4-flash-maya-m.json`).
+  `cd /home/maya/src && ./maya.sh --config maya-hy4-flash-maya-xs.json`).
 - **Open WebUI (donnager):** Maya is an OpenAI-compatible endpoint at
-  `http://127.0.0.1:8080/v1`; add it as a provider in the UI (per-chat pick).
-  With `--host 0.0.0.0` it answers `401 missing or wrong API key` without one,
-  so the key is required, not optional.
+  `http://127.0.0.1:8080/v1`. `openwebui.nix` sets that as the default provider
+  and supplies the required key from an agenix EnvironmentFile; the UI can
+  still add the same endpoint as a per-chat pick. With `--host 0.0.0.0` Maya
+  answers `401 missing or wrong API key` without a key.
 
-**Back to strata (the fallback).** `sudo systemctl start strata` stops maya
+**Back to strata (the fallback).** `sudo systemctl start strata` stops Maya
 (`Conflicts=` both ways) and starts QFN on 8081 with the engine tuned in
-docs/strata.md; `systemctl start llama-swap` for the dense Qwen3.8-27B on 9292.
-Persistent choice is one flag in `hosts/donnager/default.nix`:
-`services.strata.enable = true` owns the boot slot (Maya is installed but not
-`wantedBy`), `false` hands the boot to Maya — then rebuild. Without a rebuild the
-hand-over is `systemctl start maya` / `systemctl start strata`. Budget minutes for a
+docs/strata.md. Persistent choice is one flag in `hosts/donnager/default.nix`:
+`services.strata.enable = false` boots Maya, `true` boots strata - then rebuild.
+Without a rebuild the hand-over is `systemctl start maya` / `systemctl start
+strata`. Budget minutes for a
 swap in either direction: Maya's load and unload are slow (§4.3), strata's park
 and checkpoint paths are the fast ones.
 
@@ -403,6 +403,9 @@ refuses a cap above free RAM, and `MAYA_RESIDENT_TIER_GB` / `MAYA_RAM_RESERVE_GB
 `maya.sh` reads `maya.env` from its own directory).
 
 ### 4.6 What the two configs say, read off the box (2026-11-20)
+
+Both configs are on disk; the unit boots the XS file (§4.3). The Maya-M config
+below stays selectable with `services.maya.startConfig`.
 
 | | `maya-hy4-flash-maya-m.json` | `maya-cyber-frost.json` |
 | --- | --- | --- |
@@ -452,8 +455,10 @@ user, directories, setup script and firewall rule; the engine is compiled
 the pi provider exists; `systemctl start maya` is wired to stop strata. Also done
 later the same day: the CYBER-FROST setup (`maya-cyber-frost.json`, 108 GB on disk,
 context 262144, its own MTP measurement), `idle_unload_s = 900` in both configs, and
-the 58 GiB tier cap in the unit (§4.5, §4.6). Still not done: a speed calibration in
-a window where nothing else is resident, and any run with the card to itself.
+the 58 GiB tier cap in the unit (§4.5, §4.6). A bench on 2026-11-20 measured
+Maya-XS at 37.9 tok/s decode against Maya-M at 9.1 tok/s, with 4,879 of 20,992
+routed experts on the CPU lane for Maya-M (`maya-bench.txt`); that moved the
+default to XS. Still not done: the drafter calibration in §5.
 
 Everything below is a claim from upstream's docs, not a measurement here:
 
@@ -465,8 +470,9 @@ Everything below is a claim from upstream's docs, not a measurement here:
    loads both is still to be seen.
 2. ~~The config filenames.~~ **Measured:** `--setup --model hy4-flash-maya-m`
    wrote `maya-hy4-flash-maya-m.json`, named after the *setup* id, and inside it
-   `"model_name": "hy4-flash"` is what the API takes. `startConfig` is set to
-   that name. The config also carries `host`, `port`, `api_key`, `log`,
+   `"model_name": "hy4-flash"` is what the API takes. `startConfig` was set to
+   that name at install time, then moved to the XS file after the bench in §5.
+   The config also carries `host`, `port`, `api_key`, `log`,
    `reasoning_effort: "high"` and a `thinking budget: 32768 tokens`.
 3. **Expert-pool residency and the CPU/PCIe choice on a Gen1 x4 link** (§3):
    partly answered (§3's measured block: 164 of 20992 experts in VRAM when the
@@ -489,9 +495,9 @@ Everything below is a claim from upstream's docs, not a measurement here:
 
 ## 6. Rollback
 
-`services.maya.enable = false` + rebuild: the unit, the `maya` user and the
-etcpin disappear, strata comes back at boot, models stay on disk. `nixos-rebuild
---rollback` for the previous generation. Deleting the model files is
+Set `services.maya.enable = false` and `services.strata.enable = true`, then
+rebuild: Maya's unit, user and etcpin disappear, strata boots again, models stay
+on disk. `nixos-rebuild --rollback` restores the previous generation. Deleting the model files is
 `rm -rf /home/maya/models/*` or Maya's own Models page.
 
 ## 7. Sources

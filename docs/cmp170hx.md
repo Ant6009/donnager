@@ -1,6 +1,9 @@
-# Adding an NVIDIA CMP 170HX to donnager — work plan
+# NVIDIA CMP 170HX on donnager — deployment notes
 
-Status: **planning**. Nothing in this doc has been executed yet.
+Status: **deployed**. `hosts/donnager/nvidia.nix` builds the pinned 610.57.04
+open driver with the 11 cmpunlocker patches (`unlock = true`), the early-boot
+Gen2 retrain (`gen2 = true`) and a 200 W power limit. Sections 5-8 are the
+original staging plan, kept as the verification record.
 Research current as of 2026-09-18 (sources in §9). Driver/unlock sections
 rewritten 2026-09-18 against cmpunlocker master `88e39ce` and nixpkgs
 `0ae2bc1419c3` (frozen) / `d6524aaca2ff` (rolling).

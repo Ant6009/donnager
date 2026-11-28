@@ -8,7 +8,7 @@ Feature docs: https://docs.openwebui.com/features/open-terminal/
 Open WebUI's action layer. A FastAPI server exposing file browse/read/write,
 PTY terminals, command execution, git views, notebooks and skills. Open WebUI
 ingests its OpenAPI spec as tools and adds a Terminal dock, so the chat model
-(Qwen3.8 through llama-swap, `--jinja` tool calling) can act on a real
+(Maya's models through :8080, `--jinja` tool calling) can act on a real
 filesystem instead of only talking about one.
 
 ## Shape on this box
@@ -21,7 +21,7 @@ filesystem instead of only talking about one.
 | user | `open-terminal`, home `/var/lib/open-terminal` | single-user mode; the file browser is rooted at HOME (`OPEN_TERMINAL_FILE_BROWSER_ROOT = "home"`) |
 | key | agenix blob `/run/agenix/open-terminal`, mode 0440 `root:open-terminal` | `OPEN_TERMINAL_API_KEY_FILE` keeps the key out of the unit environment and out of the nix store |
 | shell PATH | `makeBinPath` inside the service unit | the agent's tools are declared where the agent runs, not in `environment.systemPackages` |
-| caps | MemoryHigh 8G, MemoryMax 16G, TasksMax 1024, 8 sessions, 3600 s per command | a runaway build must not starve llama-server (94 GB box) |
+| caps | MemoryHigh 8G, MemoryMax 16G, TasksMax 1024, 8 sessions, 3600 s per command | a runaway build must not starve Maya or strata (94 GB box) |
 
 ## Enable it
 
@@ -85,13 +85,13 @@ a tool, the problem is the model/template, not the terminal.
 
 - The bearer key **is** a shell as `open-terminal`. Bare metal is not a sandbox:
   that user reads anything world-readable and can disturb the host (kill
-  llama-server, fill `/var`). Treat the key like a password.
+  Maya or strata, fill `/var`). Treat the key like a password.
 - `--host 127.0.0.1` is explicit in `ExecStart`: without it open-terminal binds
   `0.0.0.0`.
 - `PrivateDevices` is deliberately not set, and the unit PATH starts with
   `config.hardware.nvidia.package.bin`, so `nvidia-smi` works inside a terminal.
   Anything the agent starts on a port stays unreachable from the LAN
-  (the firewall allows only 22 3000 4242 8001 8888 8081 9292).
+  (the firewall allows only 22 3000 4242 8001 8888 8080 8081).
 - Access control per Open WebUI user/group lives on the connection row.
 - Multi-user mode stays off (`OPEN_TERMINAL_MULTI_USER` unset): all users of
   that connection share one workspace.
@@ -111,8 +111,9 @@ disabled individually) and keep the large-context model entry.
   display); 0.17.0+ adds chat with Codex, Claude Code, OpenCode, Gemini CLI and
   **Pi** through Open WebUI, which also needs an open-webui with agent support
   (0.13.x). None of that exists in 0.14.8, and none of it needs a GPU.
-- Bump only this input: `nix flake update llmNixpkgs`, then rebuild. `llama-cpp`,
-  `mesa`, `open-webui`, python and the kernel stay put.
+- Bump only this input: `nix flake update llmNixpkgs`, then rebuild. `mesa`,
+  `open-webui`, python and the kernel stay put unless you also repoint
+  `services.open-webui.package` at `llmPkgs.open-webui`.
 
 ## Removal
 

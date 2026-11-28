@@ -2,10 +2,9 @@
 
 # GPU setup: NVIDIA CMP 170HX only.
 #
-# Nothing on this box uses the Radeon Pro Vega II: llama-server runs from
-# pkgs.llama-cpp-cuda with `--device CUDA0`, and strata is a CUDA build
-# (docs/strata.md). The card is being sold, so this module no longer
-# configures AMD/RADV at all.
+# Nothing on this box uses the Radeon Pro Vega II: strata and Maya are CUDA
+# builds (docs/strata.md, docs/maya.md). The card is being sold, so this module
+# no longer configures AMD/RADV at all.
 #
 # hardware.graphics.enable is still required, not for rendering but because
 # the NVIDIA driver's libcuda.so has to be reachable through

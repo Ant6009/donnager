@@ -9,8 +9,8 @@
 # "One engine, two models" (docs/maya.md §1): Maya runs Hy4-Flash on its own
 # engine (maya-hy4) and Qwen-3.8-Flash-Next on the maya engine, both from one
 # install on one port, so switching between them is a model name, not a
-# service. Port 8080 on 0.0.0.0 (opened in default.nix). strata (8081) and
-# llama-swap (9292) stay configured as the fallback path for Qwen.
+# service. Port 8080 on 0.0.0.0 (opened in default.nix). strata (8081) stays
+# as the manually started fallback path for Qwen.
 #
 # Three separate module contributions, not one attrset merged with //. Reading
 # config.services.maya (this module's own option) while building the returned
@@ -135,12 +135,9 @@ let
     lib.mkIf cfg.enable {
       systemd.services.maya = {
         description = "Project Maya inference engine (Hy4-Flash / Qwen-3.8-Flash-Next, port 8080)";
-        # The boot slot stays a single switch, the way llama-swap's already is
-        # (hosts/donnager/llama-swap.nix gates its wantedBy the same way):
-        # services.strata.enable = true owns the boot, false hands it to Maya.
-        # services.maya.enable alone only *installs* the unit, so it is safe to
-        # turn on before §4.2 has run. Moving to Maya afterwards is one flag, or
-        # no rebuild at all: `systemctl start maya` stops strata.
+        # Boot slot: services.strata.enable = true owns it, false hands it to
+        # Maya. services.maya.enable only installs the unit. Both engines stay
+        # startable by hand; `systemctl start maya` stops strata and vice versa.
         wantedBy = lib.mkIf (!config.services.strata.enable) [ "multi-user.target" ];
         after = [ "network-online.target" ];
         wants = [ "network-online.target" ];
@@ -148,10 +145,10 @@ let
         # One big model per card and per RAM pool. Maya pins "most of the free
         # RAM (all but about 6 GB)" for its expert tier, and strata alone is
         # 56.4 GiB RSS plus a 26.8 GiB PLE table of 94 GiB (docs/strata.md
-        # §4.5), so these three never run together. Conflicts= both ways means
+        # §4.5), so these two never run together. Conflicts= both ways means
         # `systemctl start strata` hands the card and the RAM over instead of
         # OOMing the box.
-        conflicts = [ "strata.service" "llama-swap.service" ];
+        conflicts = [ "strata.service" ];
 
         unitConfig = {
           # services.maya.enable = true is not the flag that says "§4.2 has run",
@@ -195,8 +192,8 @@ let
             # has to carry it.
             "LD_LIBRARY_PATH=/run/opengl-driver/lib:${pkgs.stdenv.cc.cc.lib}/lib"
           ] ++ lib.optionals (cfg.ramTierMaxGb > 0) [
-            # Applied whenever the unit runs, which is only ever with strata and
-            # llama-swap stopped (Conflicts= above): the cap is sized against the
+            # Applied whenever the unit runs, which is only ever with strata
+            # stopped (Conflicts= above): the cap is sized against the
             # whole 94 GiB pool being Maya's.
             "MAYA_RAM_TIER_MAX_GB=${toString cfg.ramTierMaxGb}"
           ];

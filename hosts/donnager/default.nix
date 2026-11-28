@@ -11,7 +11,6 @@
     ./open-terminal.nix
     ./openwebui.nix
     ./searx.nix
-    ./llama-swap.nix
     ./strata.nix
     ./maya.nix
     ./t2fanrd.nix
@@ -22,20 +21,15 @@
   
   nixpkgs.config.allowUnfree = true;  
 
-  # Strata (Qwen3.8-Flash-Next IQ3_XXS) on port 8081. Out-of-tree build in
-  # /var/lib/strata (docs/strata.md); the card can only hold one big model
-  # at a time, so this and llama-swap's preload are mutually exclusive.
-  services.strata.enable = true;
+  # Strata (Qwen3.8-Flash-Next IQ3_XXS) on port 8081 stays installed as the
+  # manual fallback. `false` only drops its boot slot; `systemctl start strata`
+  # still works (docs/strata.md). Out-of-tree build in /var/lib/strata.
+  services.strata.enable = false;
 
-  # Project Maya (Hy4-Flash Maya-M + Qwen-3.8-Flash-Next CYBER-FROST) on port
-  # 8080: one engine, both models, switching by model name instead of by
-  # service (docs/maya.md §4.4). Out-of-tree build in /home/maya.
-  # This flag only installs the unit; the boot slot is still strata's, so Maya
-  # is installed here but does not start at boot (its wantedBy is gated on
-  # !services.strata.enable, and a ConditionPathExists on /home/maya/src/maya.sh
-  # skips it until §4.2 has actually run). Move the boot slot to Maya by
-  # setting services.strata.enable = false, after docs/maya.md §4.2 is done —
-  # or don't rebuild at all: `systemctl start maya` stops strata and takes over.
+  # Project Maya (Hy4-Flash Maya-XS + Qwen-3.8-Flash-Next CYBER-FROST) on
+  # 8080: one engine, both models, switched by model name (docs/maya.md §4.4).
+  # Out-of-tree build in /home/maya. Maya owns the boot slot now;
+  # services.strata.enable = false only removes strata's wantedBy, not its unit.
   services.maya.enable = true;
 
   # ---- Boot ----------------------------------------------------------------
@@ -66,8 +60,8 @@
   networking.nameservers = [ "192.168.68.3" ];    # AdGuard LXC
 
   # SSH (keys only, see below) + services used from the LAN:
-  # roci (pi) → mcp-nixos:8001, searxng:8888, llama-swap:9292, strata:8081,
-  # maya:8080; browser → open-webui:3000. The box sits behind the NAT router
+  # roci (pi) → mcp-nixos:8001, searxng:8888, strata:8081, maya:8080;
+  # browser → open-webui:3000. The box sits behind the NAT router
   # (192.168.68.1), so the LAN is the trust boundary; none of these
   # ports are reachable from the internet unless the router forwards
   # them (it doesn't — re-check if that ever changes).
@@ -78,7 +72,7 @@
   # NixOS's firewall has no per-port source restriction, so per-source
   # lockdown would mean switching to the nftables backend + custom
   # ruleset — not worth it on a NATed single-LAN box.
-  networking.firewall.allowedTCPPorts = [ 22 3000 4242 8001 8888 8080 8081 9292 ];
+  networking.firewall.allowedTCPPorts = [ 22 3000 4242 8001 8888 8080 8081 ];
 
   # ---- Headless / SSH ------------------------------------------------------
   services.openssh = {
@@ -205,14 +199,19 @@ nixpkgs.overlays = [
   # LLM and SearXNG endpoints are editable at runtime by admins in the UI;
   # the TOML only seeds initial values plus bind/db path.
   services.fortytwo.enable = true;
+  # 42's LLM client reads OPENAI_API_KEY at request time (patched in the
+  # fortytwo input); Maya rejects keyless requests. Same key as Open WebUI.
+  systemd.services."42".serviceConfig.EnvironmentFile = [
+    config.age.secrets."maya-api-key".path
+  ];
 
   environment.etc."42/42.toml".text = ''
 [server]
 bind = "0.0.0.0:4242"
 
 [llm]
-base_url = "http://127.0.0.1:9292/v1"
-model = "Qwen3.8-27b-UD-Q6_K_M"
+base_url = "http://127.0.0.1:8080/v1"
+model = "hy4-flash"
 context_window = 32768
 
 [search]

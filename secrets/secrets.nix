@@ -16,8 +16,9 @@ in
 {
   # systemd-EnvironmentFile content: SEARX_SECRET_KEY=<hex>
   # Consumed via services.searx.environmentFile + $SEARX_SECRET_KEY (envsubst).
-  # NOTE: key must match the FILE argument exactly (invoke from repo root).
-  "secrets/searxng.age".publicKeys = [ donnager ];
+  # agenix 0.18 resolves these names from this file's directory, so the CLI
+  # argument is `searxng.age` (run from the repo root).
+  "searxng.age".publicKeys = [ donnager ];
 
   # Raw bearer key for the Open Terminal API (64 hex chars, no NAME= prefix):
   # open-terminal reads the whole file contents via OPEN_TERMINAL_API_KEY_FILE.
@@ -25,5 +26,9 @@ in
   #   RULES=./secrets/secrets.nix nix run github:ryantm/agenix -- -e secrets/open-terminal.age
   # Read the current value (on donnager, to paste into Open WebUI):
   #   sudo nix run github:ryantm/agenix -- -d secrets/open-terminal.age
-  "secrets/open-terminal.age".publicKeys = [ donnager ];
+  "open-terminal.age".publicKeys = [ donnager ];
+
+  # systemd-EnvironmentFile content: OPENAI_API_KEY=<maya's api key>
+  # Open WebUI's default OpenAI-compatible provider now points at Maya.
+  "maya-api-key.age".publicKeys = [ donnager ];
 }

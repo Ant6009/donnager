@@ -2,10 +2,8 @@
   description = "Mac Pro 7,1 headless LLM inference server";
 
   inputs = {
-    # Userspace: llama.cpp/llama-swap, open-webui, searxng, caddy. The old
-    # justification (freshest Mesa/RADV for llama.cpp compute) no longer
-    # applies: inference is CUDA-only on the CMP 170HX and mesa is out of the
-    # closure (hosts/donnager/gpu.nix). Bump it deliberately, on its own, as
+    # Userspace: open-webui, searxng, caddy, python. Mesa is out of the closure
+    # (hosts/donnager/gpu.nix) and llama-swap is gone. Bump it deliberately, on its own, as
     # its own commit — `nix flake update nixpkgs`. Fast-moving LLM tooling
     # should come from `llmNixpkgs` instead so this input can stay put.
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
@@ -15,8 +13,8 @@
     # given 6.18.y. 0ae2bc14 -> linux_6_18 = 6.18.44, the last known-good.
     # Bump this input ONLY after verifying the new 6.18.y kernel still builds;
     # never run bare `nix flake update` (it would move this too). What a bare
-    # update drags along: this kernel, `nixpkgs` userspace (llama-cpp, mesa,
-    # open-webui, python, nix), and the cargo builds of t2fanrd/fortytwo, whose
+    # update drags along: this kernel, `nixpkgs` userspace (mesa, open-webui,
+    # python, nix), and the cargo builds of t2fanrd/fortytwo, whose
     # nixpkgs `follows = "nixpkgs"`.
     nixpkgs-frozen.url = "github:NixOS/nixpkgs/0ae2bc1419c3f345984c2629e72e7a631820fa4d";
 
@@ -40,8 +38,8 @@
     };
 
     # Pinned second nixpkgs, for fast-moving LLM tooling only: open-terminal
-    # now, and open-webui / llama-cpp-cuda later if you want a newer one
-    # without a userspace bump of the main input. Update it on its own with
+    # now, and open-webui later if you want a newer one without a userspace
+    # bump of the main input. Update it on its own with
     #   nix flake update llmNixpkgs
     # so `nixpkgs` (and the frozen kernel input) never move as a side effect.
     llmNixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";

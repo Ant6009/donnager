@@ -6,8 +6,9 @@
 # build is verified by hand (run the generated run script directly,
 # strata_bench.py, eyeball a completion).
 #
-# Port 8081 on 127.0.0.1 (no firewall change). Open WebUI gets a second
-# provider at http://127.0.0.1:8081/v1; llama-swap stays on 9292.
+# Port 8081 is firewall-open for pi's fallback provider. `enable` now means
+# "owns the boot slot", not "install the unit": false leaves strata startable
+# by hand while Maya boots.
 { config, pkgs, lib, ... }:
 let
   cfg = config.services.strata;
@@ -16,10 +17,10 @@ in
   options.services.strata.enable =
     lib.mkEnableOption "the Strata inference engine (Qwen3.8-Flash-Next, port 8081)";
 
-  config = lib.mkIf cfg.enable {
+  config = {
     systemd.services.strata = {
       description = "Strata inference engine (Qwen3.8-Flash-Next, port 8081)";
-      wantedBy = [ "multi-user.target" ];
+      wantedBy = lib.mkIf cfg.enable [ "multi-user.target" ];
       after = [ "network-online.target" ];
 
       # Maya (hosts/donnager/maya.nix) pins nearly all the free RAM for its
@@ -27,7 +28,7 @@ in
       # never run together. Conflicts= both ways, so `systemctl start maya`
       # stops strata instead of OOMing the box, and `systemctl start strata`
       # is the fallback from Maya without a rebuild (docs/maya.md §4.4).
-      conflicts = [ "llama-swap.service" ] ++ lib.optionals config.services.maya.enable [ "maya.service" ];
+      conflicts = lib.optionals config.services.maya.enable [ "maya.service" ];
 
       serviceConfig = {
         User = "strata";

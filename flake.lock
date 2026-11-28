@@ -25,11 +25,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1789401582,
-        "narHash": "sha256-0CzN8ueZoB7S+jvtaNqobCsC2sswxmfQ0sw93b54J/c=",
+        "lastModified": 1795880988,
+        "narHash": "sha256-rjC0w5HGzIj0+pTjLk/wiiRY1LJkkJk3iq+e95j4v+8=",
         "owner": "Ant6009",
         "repo": "42",
-        "rev": "1d1b62e6249bc58945214afb0cff770d9714eadb",
+        "rev": "58131d3a5ac7574eaa5cfb222d74e0c2fce5530c",
         "type": "github"
       },
       "original": {

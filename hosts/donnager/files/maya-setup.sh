@@ -2,7 +2,7 @@
 # Pinned Project Maya setup for donnager (CMP 170HX 64 GiB, 94 GiB RAM,
 # Xeon W-3235). This is docs/maya.md §4.2 with every flag spelled out, so a
 # rebuild regenerates exactly what hosts/donnager/maya.nix expects: Hy4-Flash
-# (Maya-M) and Qwen-3.8-Flash-Next (CYBER-FROST-3.8-PS) in ONE Maya install,
+# (Maya-XS) and Qwen-3.8-Flash-Next (CYBER-FROST-3.8-PS) in ONE Maya install,
 # one port (8080), one API key, models on /home.
 #
 # Nix installs this at /etc/maya/setup.sh. Run it as the maya user, since the
@@ -18,8 +18,8 @@
 # Two copied files are enough - devShells.maya only uses the locked nixpkgs input -
 # and a directory is a path flake, so nothing has to be owned.
 #
-# ~245 GB of downloads (measured: Hy4 Maya-M 131.8 GB), from Hugging Face, into
-# /home/maya/models. The build itself is 20-40 minutes. Nothing here is automatic:
+# ~230 GB of downloads (measured: Hy4 Maya-XS 117 GB on disk), from Hugging Face,
+# into /home/maya/models. The build itself is 20-40 minutes. Nothing here is automatic:
 # read what it prints.
 set -eu
 
@@ -32,7 +32,7 @@ trap '' INT
 
 FLAKE=/etc/nixos                 # donnager's checkout of this repo (its devShell is what we want)
 REPO=https://github.com/mw00/project-maya.git
-REV=v1.1.69                      # main at e9cb6510e092 (2026-11-20), the Hy4-Flash release line
+REV=v1.1.93                      # tag v1.1.93, 4c85ea5bbf54 (2026-12-03)
 HOME_DIR=/home/maya
 SRC=$HOME_DIR/src
 MODELS=$HOME_DIR/models
@@ -40,7 +40,7 @@ PORT=8080
 HOST=0.0.0.0                     # reachable from rocinante; 8080 is opened in default.nix
 KEY_FILE=$HOME_DIR/maya-api.key  # never in git; the key order below reuses it
 FLAKE_LOCAL=$HOME_DIR/flake      # copies of $FLAKE's flake.nix + flake.lock, for its devShell only
-HY4_MODEL=hy4-flash-maya-m       # Maya's own 3-bit quant: 76 GiB held in RAM+VRAM
+HY4_MODEL=hy4-flash-maya-xs      # measured faster here than Maya-M (37.9 vs 9.1 tok/s)
 QWEN_MODEL=cyber-frost           # peasantsmith's Q5_K/IQ4_NL GGUF: 84 GiB held
 CONTEXT=""                       # empty: Maya picks the context that fits the card
 
@@ -127,18 +127,20 @@ fi
 # "`on` = draft with it, `off` = without it - both skip the measuring"). Measured
 # here: that measurement loaded 112 GB of CYBER-FROST while strata still held
 # 54.7 GB of RAM and 50 GB of the card, and 7 GB of RAM was left.
-# Maya names the config after the setup model: hy4-flash-maya-m wrote
-# maya-hy4-flash-maya-m.json, whose own model_name is "hy4-flash".
+# Maya names the config after the setup model: hy4-flash-maya-xs wrote
+# maya-hy4-flash-maya-xs.json, whose own model_name is "hy4-flash".
 echo "=== setup: $HY4_MODEL"
 hy4_setup() {
   if [ -n "$CONTEXT" ]; then
     ./maya.sh --setup --model "$HY4_MODEL" --context "$CONTEXT" \
       --models-dir "$MODELS" --host "$HOST" --port "$PORT" --api-key "$KEY" \
-      --yes --download-model --no-start --drafting on
+      --yes --download-model --no-start --drafting on \
+      --env MAYA_HY4_SLOT_KEEP=1
   else
     ./maya.sh --setup --model "$HY4_MODEL" \
       --models-dir "$MODELS" --host "$HOST" --port "$PORT" --api-key "$KEY" \
-      --yes --download-model --no-start --drafting on
+      --yes --download-model --no-start --drafting on \
+      --env MAYA_HY4_SLOT_KEEP=1
   fi
 }
 

@@ -87,6 +87,17 @@ let
           resident expert tier, in GiB. 0 = Maya chooses from MemAvailable.
         '';
       };
+
+      fairSliceSeconds = lib.mkOption {
+        type = lib.types.int;
+        default = 0;
+        description = ''
+          MAYA_FAIR_SLICE_S for the server: seconds a long answer yields to a
+          waiting request before the engine goes to the next one. 0 = off.
+          This is read from the server process environment, so it belongs here
+          rather than in a per-model config.
+        '';
+      };
     };
   };
 
@@ -130,8 +141,26 @@ let
       };
     };
 
-  service = { config, lib, pkgs, ... }:
-    let cfg = config.services.maya; in
+  service = { config, lib, pkgs, llmPkgs, ... }:
+    let
+      cfg = config.services.maya;
+      # A checkout update makes Maya try to rebuild from the service. Nix's
+      # ninja spawns `sh` through PATH and nvcc wants gcc/g++ through PATH;
+      # the old unit PATH had neither. These also keep the store paths that
+      # CMakeCache hardcodes (cmake, ninja, nvcc, gcc-wrapper) as GC roots.
+      buildPath = lib.makeBinPath [
+        llmPkgs.bash
+        llmPkgs.gcc13
+        llmPkgs.cudaPackages.cuda_nvcc
+        llmPkgs.cmake
+        llmPkgs.ninja
+        pkgs.coreutils
+        pkgs.findutils
+        pkgs.gnugrep
+        pkgs.gnused
+        pkgs.systemd
+      ];
+    in
     lib.mkIf cfg.enable {
       systemd.services.maya = {
         description = "Project Maya inference engine (Hy4-Flash / Qwen-3.8-Flash-Next, port 8080)";
@@ -173,6 +202,13 @@ let
           WorkingDirectory = cfg.srcDir;
 
           Environment = [
+            # An update changes the source hash; Maya refuses an old engine and
+            # tries to compile. PATH must therefore contain sh (Nix's ninja
+            # spawns it by name), gcc/g++ (nvcc's host compiler) and the
+            # cached tool paths. The five system dirs are the PATH systemd
+            # gave the unit before this fix.
+            "PATH=${buildPath}"
+
             # The maya account's home has to be writable: Maya keeps its measured
             # drive-read settings in ~/.config/project-maya/drive-reads.txt, and
             # a system user's default home (/var/empty) is not.
@@ -196,6 +232,8 @@ let
             # stopped (Conflicts= above): the cap is sized against the
             # whole 94 GiB pool being Maya's.
             "MAYA_RAM_TIER_MAX_GB=${toString cfg.ramTierMaxGb}"
+          ] ++ lib.optionals (cfg.fairSliceSeconds > 0) [
+            "MAYA_FAIR_SLICE_S=${toString cfg.fairSliceSeconds}"
           ];
 
           # Port, host and API key are NOT here: they live in the config the

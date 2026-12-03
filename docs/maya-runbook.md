@@ -3,8 +3,10 @@
 Copy-pasteable. Steps 2 and 3 are the switch itself; everything else is tuning
 and fixing. Nothing here rebuilds the system unless a step says so.
 
-Last checked on donnager: 2026-11-20, Maya `v1.1.69` at `/home/maya/src`,
-`NVIDIA CMP 170HX` 64 GiB, 94 GiB RAM, `/home` = `nvme0n1p4`.
+Last checked on donnager: 2026-12-03, Maya `v1.1.93` at `/home/maya/src`,
+`NVIDIA CMP 170HX` 64 GiB, 94 GiB RAM, `/home` = `nvme0n1p4`. The server sets
+`MAYA_FAIR_SLICE_S=15`; the Hy4 config sets `MAYA_HY4_SLOT_KEEP=1`. Both are
+for concurrent sessions.
 
 ## 0. What is where
 
@@ -64,6 +66,35 @@ the card, it read `164 of 20992 routed experts in VRAM (1%)` and everything else
 was computed on 12 CPU threads, which measured **2.5 tok/s prefill and 2.1 tok/s
 decode**. With the card to itself, that number should be much higher; if it is
 still 1%, the experts are not fitting and §4 is the fix.
+
+## 2b. After a checkout update (do this before starting the unit)
+
+A `git checkout <tag>` only moves the source. Maya compares the source hash at
+start and refuses to run the old engine, so it tries to compile. Do not rely on
+that from the service: the old unit PATH had no `sh` for Nix's patched ninja
+and no gcc/g++ for nvcc, so the rebuild died with `ninja: fatal: posix_spawn:
+No such file or directory` and the unit gave up after five restarts. With the
+PATH fix in `hosts/donnager/maya.nix` a retry works, but the build still needs
+the whole RAM pool, so stop strata first.
+
+```sh
+sudo systemctl stop strata
+sudo -u maya /etc/maya/setup.sh   # self-wraps in nix develop /home/maya/flake#maya
+sudo systemctl reset-failed maya
+sudo systemctl start maya
+```
+
+Then point pi back at it (§3). Check the two things that must move:
+
+```sh
+sudo -u maya git -C /home/maya/src describe --tags --always
+sudo stat -c '%y %n' /home/maya/src/build/maya-hy4
+```
+
+The setup also restores the config keys a fresh `--setup` rewrites
+(`idle_unload_s`, `MAYA_HY4_SLOT_KEEP=1`). The v1.1.93 recovery on 2026-12-03
+used the same rebuild-before-start order after the failed `systemctl start`
+attempts.
 
 ## 3. Point pi at it
 
@@ -215,6 +246,7 @@ resident at a time: Hy4 XS (the default now) wants ~52 GB of RAM+VRAM, Maya-M
 | `Importing the numpy C-extensions failed ... libstdc++.so.6: cannot open shared object file` | pip wheels in `/home/maya/src/.venv` need libstdc++ on `LD_LIBRARY_PATH`. The unit carries it (`hosts/donnager/maya.nix`) and `devShells.maya` exports it; a manual run must be inside `nix develop`. |
 | `fatal error: cuda_profiler_api.h: No such file or directory` or `nvtx3/nvToolsExt.h: No such file or directory` | CUDA 13 splits those out of cudart; `devShells.maya` installs `cudaPackages.cuda_profiler_api` and `cudaPackages.cuda_nvtx`. If Maya adds another CUDA header, that is the place to add its package. |
 | cmake: `Could not start dynamically linked executable: .../.venv/bin/ninja` | Maya prefers `.venv/bin/<tool>` over PATH and pip wheel binaries are not executable on NixOS. `fix_venv_tools` in `/etc/maya/setup.sh` links the shell's ninja and cmake over them, and the setup retries once. |
+| `The engine's source changed since it was compiled` then `ninja: fatal: posix_spawn: No such file or directory` | A checkout was updated without a rebuild. Stop strata, run the pinned setup in the build shell (§2b), then `reset-failed maya` and start it. The unit PATH now carries sh/gcc/ninja/cmake/nvcc so a retry from the service will work. |
 | `repository path '/etc/nixos' is not owned by current user` / `detected dubious ownership` | nix and git both refuse another user's repository. The setup copies `flake.nix` + `flake.lock` into `/home/maya/flake` and uses that for `nix develop`. |
 | `Please make sure you have the correct access rights` when pulling | `git pull` in `/etc/nixos` as antoine, not with `sudo`: root has no GitHub key. Rebuild with `sudo nixos-rebuild`. |
 | `CUDA driver is a stub library` | RUNPATH points at CUDA's stub `libcuda`. The unit sets `LD_LIBRARY_PATH=/run/opengl-driver/lib:...` which beats it. |

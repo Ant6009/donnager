@@ -31,6 +31,7 @@
   # Out-of-tree build in /home/maya. Maya owns the boot slot now;
   # services.strata.enable = false only removes strata's wantedBy, not its unit.
   services.maya.enable = true;
+  services.maya.fairSliceSeconds = 15; # MAYA_FAIR_SLICE_S for the server
 
   # ---- Boot ----------------------------------------------------------------
   boot.loader.systemd-boot.enable = true;

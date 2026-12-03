@@ -1,14 +1,16 @@
 # Running Project Maya (Hy4-Flash + Qwen-3.8-Flash-Next) on donnager — work plan
 
-Status: **deployed (2026-11-20)**. `services.maya.enable = true` installs the
-unit; `services.strata.enable = true` still owns the boot slot. Both model
-configs, the 58 GiB tier cap and `idle_unload_s = 900` are on the box. The unit
+Status: **deployed (2026-11-20), upgraded to v1.1.93 on 2026-12-03**.
+`services.maya.enable = true` gives Maya the boot slot;
+`services.strata.enable = false` keeps strata as the manual fallback (§6).
+Both model configs, the 58 GiB tier cap, `idle_unload_s = 900`,
+`MAYA_HY4_SLOT_KEEP=1` and `MAYA_FAIR_SLICE_S=15` are on the box. The unit
 boots the Maya-XS pack; Maya-M remains selectable via
 `services.maya.startConfig`. Sections 4-6 are the install record.
 
-Research current as of 2026-11-20 against Project Maya `main` at
-`e9cb6510e0922ca608bc3df18507a147670766a4` (tag `v1.1.69`), cloned to
-`/tmp/project-maya` for reading.
+Research current as of 2026-12-03 against Project Maya tag `v1.1.93`
+(`4c85ea5bbf54`), cloned to `/tmp/project-maya` for reading. The v1.1.69
+measurements below are the pre-upgrade baseline.
 
 ---
 
@@ -176,9 +178,9 @@ What it pins, in order:
 | Step | Command |
 | --- | --- |
 | Build shell | copies `flake.nix` + `flake.lock` into `/home/maya/flake`, then `nix develop /home/maya/flake#maya -c ...` (self-wrapping, only when `nvcc` is missing) |
-| Checkout | `git clone https://github.com/mw00/project-maya.git /home/maya/src` at `v1.1.69` |
+| Checkout | `git clone https://github.com/mw00/project-maya.git /home/maya/src` at `v1.1.93` |
 | API key | reuse the key an existing `maya-*.json` carries, else `/home/maya/maya-api.key`, else generate one and print it once |
-| Hy4-Flash | `./maya.sh --setup --model hy4-flash-maya-m --models-dir /home/maya/models --host 0.0.0.0 --port 8080 --api-key "$KEY" --yes --download-model` |
+| Hy4-Flash | `./maya.sh --setup --model hy4-flash-maya-xs --models-dir /home/maya/models --host 0.0.0.0 --port 8080 --api-key "$KEY" --yes --download-model --env MAYA_HY4_SLOT_KEEP=1` |
 | Qwen | the same with `--model cyber-frost` |
 | Calibrate | opt-in (`CALIBRATE=1`): `./maya.sh --config <cfg> --speed-calibration --no-start` per config. Off by default now: it loads the model, and it measures nothing useful while strata is resident |
 | Idle unload | writes `"idle_unload_s": 900` into each config (skip with `IDLE_UNLOAD=0`) |
@@ -202,9 +204,13 @@ the download start; `--plain` gets the text setup if the script is ever run from
 a pipe. The setup screen's whole output is also in `maya-setup.log`.
 
 Updating later: `cd /home/maya/src && git fetch && git checkout <tag>`, then
-`./maya.sh` (recompiles only what changed, does not download the model again).
-`--import-model FOLDER` / `--model-dir DIR` take files downloaded some other
-way, matched by size and sha256.
+run the pinned setup (`sudo -u maya /etc/maya/setup.sh`) as in
+[docs/maya-runbook.md](maya-runbook.md) §2b. It rebuilds the engines, restores
+`idle_unload_s` and `MAYA_HY4_SLOT_KEEP=1`, and
+does not download the model again. Do not start the unit straight after the
+checkout: its old PATH had no `sh` for Nix's ninja and no gcc/g++ for nvcc, so
+Maya's automatic rebuild failed. `--import-model FOLDER` / `--model-dir DIR`
+take files downloaded some other way, matched by size and sha256.
 
 **The four things that broke on the first run here, all now in the script.**
 
@@ -248,8 +254,9 @@ numbers - for Maya-M: 131.8 GB in 2 files, the second one shared with Maya-XS
 
 `hosts/donnager/maya.nix`: `services.maya.enable` (set **true** in
 `hosts/donnager/default.nix`), `srcDir` (`/home/maya/src`), `modelsDir`
-(`/home/maya/models`), `startConfig` (`maya-hy4-flash-maya-xs.json` by default).
-The unit is upstream's own systemd shape:
+(`/home/maya/models`), `startConfig` (`maya-hy4-flash-maya-xs.json` by
+default), `ramTierMaxGb` (58) and `fairSliceSeconds` (15, set in
+`default.nix`). The unit is upstream's own systemd shape:
 
 ```nix
 ExecStart = "/home/maya/src/maya.sh --config /home/maya/src/maya-hy4-flash-maya-xs.json";
@@ -284,10 +291,12 @@ strata until you start it again.
   context takes minutes to load (it pins its expert tier and warms caches) and
   minutes to save conversations and free the GPUs. systemd kills a unit that is
   not up in time and then loads it again, forever.
-- `Environment = HOME=/home/maya` (Maya keeps `~/.config/project-maya/drive-reads.txt`,
-  a system user's default `/var/empty` is not writable) and
-  `LD_LIBRARY_PATH=/run/opengl-driver/lib` for the stub-libcuda trap recorded in
-  `hosts/donnager/strata.nix`.
+- `Environment`: `HOME=/home/maya` (Maya keeps
+  `~/.config/project-maya/drive-reads.txt`, a system user's default
+  `/var/empty` is not writable), `LD_LIBRARY_PATH=/run/opengl-driver/lib` for
+  the stub-libcuda trap recorded in `hosts/donnager/strata.nix`, `PATH` with
+  bash, gcc13, nvcc, cmake and ninja (a checkout update makes the service
+  rebuild), `MAYA_RAM_TIER_MAX_GB=58` and `MAYA_FAIR_SLICE_S=15`.
 - `LimitMEMLOCK = "infinity"` for the pinned expert tier, same as strata's PLE
   table. **Not measured for Maya yet** (§5).
 - `conflicts = [ "strata.service" ]`, mirrored in `strata.nix`: Maya pins
@@ -309,7 +318,8 @@ with `enable = false` the `maya` user, `/home/maya`, `/home/maya/models`,
 untouched (`wantedBy` is `[]` for strata, its unit is still installed); with
 `enable = true` the unit resolves to
 `ExecStart = /home/maya/src/maya.sh --config /home/maya/src/maya-hy4-flash-maya-xs.json`,
-`Environment = [ HOME=/home/maya LD_LIBRARY_PATH=/run/opengl-driver/lib ]`,
+`Environment = [ PATH=... HOME=/home/maya LD_LIBRARY_PATH=...
+MAYA_RAM_TIER_MAX_GB=58 MAYA_FAIR_SLICE_S=15 ]` (rechecked 2026-12-03),
 `TimeoutStartSec 3600`, `TimeoutStopSec 600`, `LimitMEMLOCK infinity`,
 `conflicts = [ strata.service ]`, and strata gains the `maya.service`
 conflict. That eval is also what caught the module-merge trap
@@ -502,9 +512,9 @@ on disk. `nixos-rebuild --rollback` restores the previous generation. Deleting t
 
 ## 7. Sources
 
-- [Project Maya](https://github.com/mw00/project-maya), `main` at
-  `e9cb6510e092` / tag `v1.1.69` (2026-11-20); Hy4-Flash landed in `v1.1.68`
-  (2026-11-19, PR #1040 by @needmorevram).
+- [Project Maya](https://github.com/mw00/project-maya), tag `v1.1.93`
+  (`4c85ea5bbf54`, 2026-12-03); Hy4-Flash landed in `v1.1.68` (2026-11-19,
+  PR #1040 by @needmorevram). [Release notes](https://github.com/mw00/project-maya/releases/tag/v1.1.93).
 - `docs/MODELS.md` (Hy4 sizes, 185-262; Qwen/CYBER-FROST), `docs/MEMORY.md`
   (pool sizing, "The floor"), `docs/SETUP.md` (options table 186-219, systemd
   recipe 146-185, idle unload 232-250), `docs/SETTINGS.md` (Hy4-Flash

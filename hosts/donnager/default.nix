@@ -88,6 +88,7 @@
     openssh.authorizedKeys.keys = [ 
       "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJixPpkSmWnkNAwXZ2t8xZLUqNJbLPmvNvGrlsJa1wpf"
 
+      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIB2lSCTjjEAbX1WYy/kc+3QXjxLVHvwB0F1lNDIEZK4D razorback"
     ];
   };
   security.sudo.wheelNeedsPassword = false; # convenience on a lab box; your call

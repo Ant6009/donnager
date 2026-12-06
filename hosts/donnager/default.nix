@@ -57,6 +57,7 @@
   networking.interfaces.enp4s0.ipv4.addresses = [{
     address = "192.168.68.128"; prefixLength = 24;
   }];
+  networking.interfaces.enp4s0.wakeOnLan.enable = true;
   networking.defaultGateway = "192.168.68.1";
   networking.nameservers = [ "192.168.68.3" ];    # AdGuard LXC
 
@@ -122,6 +123,7 @@
     btop
     tmux
     pciutils
+    ethtool
     lm_sensors
     python313Packages.huggingface-hub
     mcp-nixos

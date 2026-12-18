@@ -69,8 +69,46 @@ in
       };
     };
 
+    # NInfer ships generic-linux ELF binaries with /lib64/ld-linux... as their
+    # interpreter. NixOS only has a stub there, so launch them explicitly with
+    # the Nix glibc loader and a library path containing the private CUDA
+    # runtime backend and the Nix libstdc++/zlib. Interpolate these paths in
+    # the generated scripts so a glibc/zlib rebuild updates them.
     environment.etc."nemo/run.sh" = {
-      source = ./files/nemo-run.sh;
+      text = ''
+        #!/usr/bin/env bash
+        set -euo pipefail
+
+        : "''${OPENAI_API_KEY:?missing OPENAI_API_KEY from the agenix EnvironmentFile}"
+
+        LOADER="${pkgs.glibc}/lib/ld-linux-x86-64.so.2"
+        LIBPATH="/var/lib/nemo/ninfer/backends/cuda13:${pkgs.stdenv.cc.cc.lib}/lib:${pkgs.zlib}/lib"
+
+        exec "$LOADER" --library-path "$LIBPATH" \
+          /var/lib/nemo/ninfer/ninfer-serve \
+          --config /var/lib/nemo/config/nemochonk-nano-host.ini \
+          --host 0.0.0.0 \
+          --port 8082 \
+          --model-id nemochonk-nano \
+          --expert-residency host \
+          --max-context 65536 \
+          --api-key "$OPENAI_API_KEY"
+      '';
+      mode = "0755";
+    };
+
+    environment.etc."nemo/cli.sh" = {
+      text = ''
+        #!/usr/bin/env bash
+        set -euo pipefail
+
+        LOADER="${pkgs.glibc}/lib/ld-linux-x86-64.so.2"
+        LIBPATH="/var/lib/nemo/ninfer/backends/cuda13:${pkgs.stdenv.cc.cc.lib}/lib:${pkgs.zlib}/lib"
+        MODEL="/var/lib/nemo/models/NemoChonk-Nano-95B-A7B-Preview-MXFP4-ninferall-v4.ninfer"
+
+        exec "$LOADER" --library-path "$LIBPATH" \
+          /var/lib/nemo/ninfer/ninfer "$MODEL" "$@"
+      '';
       mode = "0755";
     };
 

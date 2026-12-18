@@ -54,11 +54,15 @@ sudo -u nemo /etc/nemo/setup.sh
 The setup script verifies the NInfer release archive against its published
 SHA-256 and the model artifact against the Hugging Face LFS oid.
 
+NInfer's binaries are generic-linux ELFs; `/etc/nemo/run.sh` and
+`/etc/nemo/cli.sh` launch them through the Nix glibc loader because NixOS only
+provides a stub at `/lib64/ld-linux-x86-64.so.2`. Use the wrappers rather than
+calling the binaries directly.
+
 Smoke test before starting the server:
 
 ```sh
-sudo -u nemo /var/lib/nemo/ninfer/ninfer \
-  /var/lib/nemo/models/NemoChonk-Nano-95B-A7B-Preview-MXFP4-ninferall-v4.ninfer \
+sudo -u nemo /etc/nemo/cli.sh \
   --expert-residency host \
   --max-context 512 \
   --reasoning-effort low \

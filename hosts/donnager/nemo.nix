@@ -51,7 +51,7 @@ in
         # NInfer's prebuilt binary is dynamically linked against libstdc++
         # and zlib; point it at the Nix-provided copies.
         Environment = [
-          "LD_LIBRARY_PATH=${pkgs.stdenv.cc.cc.lib}/lib:${pkgs.zlib}/lib"
+          "LD_LIBRARY_PATH=/run/opengl-driver/lib:${pkgs.stdenv.cc.cc.lib}/lib:${pkgs.zlib}/lib"
         ];
 
         ExecStart = "/etc/nemo/run.sh";
@@ -82,7 +82,7 @@ in
         : "''${OPENAI_API_KEY:?missing OPENAI_API_KEY from the agenix EnvironmentFile}"
 
         LOADER="/var/lib/nemo/ninfer/ld-linux-x86-64.so.2"
-        LIBPATH="/var/lib/nemo/ninfer/backends/cuda13:${pkgs.stdenv.cc.cc.lib}/lib:${pkgs.zlib}/lib"
+        LIBPATH="/run/opengl-driver/lib:/var/lib/nemo/ninfer/backends/cuda13:${pkgs.stdenv.cc.cc.lib}/lib:${pkgs.zlib}/lib"
 
         exec "$LOADER" --library-path "$LIBPATH" \
           /var/lib/nemo/ninfer/ninfer-serve \
@@ -103,7 +103,7 @@ in
         set -euo pipefail
 
         LOADER="/var/lib/nemo/ninfer/ld-linux-x86-64.so.2"
-        LIBPATH="/var/lib/nemo/ninfer/backends/cuda13:${pkgs.stdenv.cc.cc.lib}/lib:${pkgs.zlib}/lib"
+        LIBPATH="/run/opengl-driver/lib:/var/lib/nemo/ninfer/backends/cuda13:${pkgs.stdenv.cc.cc.lib}/lib:${pkgs.zlib}/lib"
         MODEL="/var/lib/nemo/models/NemoChonk-Nano-95B-A7B-Preview-MXFP4-ninferall-v4.ninfer"
 
         exec "$LOADER" --library-path "$LIBPATH" \

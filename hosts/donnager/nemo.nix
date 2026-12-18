@@ -76,7 +76,7 @@ in
     # the generated scripts so a glibc/zlib rebuild updates them.
     environment.etc."nemo/run.sh" = {
       text = ''
-        #!/usr/bin/env bash
+        #!${pkgs.bash}/bin/bash
         set -euo pipefail
 
         : "''${OPENAI_API_KEY:?missing OPENAI_API_KEY from the agenix EnvironmentFile}"
@@ -99,7 +99,7 @@ in
 
     environment.etc."nemo/cli.sh" = {
       text = ''
-        #!/usr/bin/env bash
+        #!${pkgs.bash}/bin/bash
         set -euo pipefail
 
         LOADER="${pkgs.glibc}/lib/ld-linux-x86-64.so.2"

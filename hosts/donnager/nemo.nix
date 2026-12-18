@@ -24,9 +24,10 @@ in
 
       # One big model per card and per RAM pool. Nemo keeps about 6 GiB of
       # weights on the card and pins about 45 GiB of routed experts in host
-      # RAM. It cannot run beside Maya or strata. Conflicts are set on all
-      # three units so `systemctl start nemo` hands the card and RAM over
-      # instead of OOMing the box.
+      # RAM. It cannot run beside Maya or strata. Systemd Conflicts are
+      # symmetric, so declaring it here makes `systemctl start nemo` hand the
+      # card and RAM over instead of OOMing the box, and starting Maya or
+      # strata stops Nemo. Maya and strata unit files stay untouched.
       conflicts = [ "maya.service" "strata.service" ];
 
       unitConfig = {

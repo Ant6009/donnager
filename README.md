@@ -29,8 +29,9 @@ Strata's GGUFs live in `/var/lib/llama/models/` (not in git — see
 `.gitignore`); Maya's models live in `/home/maya/models` (~245 GB measured for
 both model sets, on `nvme0n1p4`).
 
-**One big model at a time.** strata, Maya and Nemo all `Conflicts=` each other:
-the card and the 94 GB of RAM only hold one. Maya boots by default
+**One big model at a time.** Nemo declares `Conflicts=` against Maya and
+strata; systemd conflicts are symmetric, so starting any one of the three
+stops the others. The card and the 94 GB of RAM only hold one. Maya boots by default
 (`services.strata.enable = false`); setting it to `true` gives strata the boot
 slot. All units stay installed: `systemctl start strata`, `maya` or `nemo` is the
 one-command swap without a rebuild, and it stops the others. Expect minutes

@@ -28,8 +28,7 @@ in
       # never run together. Conflicts= both ways, so `systemctl start maya`
       # stops strata instead of OOMing the box, and `systemctl start strata`
       # is the fallback from Maya without a rebuild (docs/maya.md §4.4).
-      conflicts = lib.optionals config.services.maya.enable [ "maya.service" ]
-        ++ [ "nemo.service" ];
+      conflicts = lib.optionals config.services.maya.enable [ "maya.service" ];
 
       serviceConfig = {
         User = "strata";

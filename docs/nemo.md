@@ -82,8 +82,8 @@ needs it.
 
 ## Switching
 
-The three units conflict with each other, so `systemctl start nemo` stops the
-others:
+Nemo declares `Conflicts=` against Maya and strata. Systemd conflicts are
+symmetric, so `systemctl start nemo` stops the others:
 
 ```sh
 sudo systemctl start nemo     # stops maya and strata

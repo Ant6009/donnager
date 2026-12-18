@@ -177,7 +177,7 @@ let
         # §4.5), so these two never run together. Conflicts= both ways means
         # `systemctl start strata` hands the card and the RAM over instead of
         # OOMing the box.
-        conflicts = [ "strata.service" ];
+        conflicts = [ "strata.service" "nemo.service" ];
 
         unitConfig = {
           # services.maya.enable = true is not the flag that says "§4.2 has run",

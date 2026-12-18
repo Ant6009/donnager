@@ -22,17 +22,18 @@ local LLM inference server.
 | fortytwo   | 4242 | local answer engine (LLM + SearXNG)                          |
 | strata     | 8081 | fallback inference server, out-of-tree build (docs/strata.md) |
 | maya       | 8080 | Project Maya: Hy4-Flash + Qwen-3.8-Flash-Next in one engine, out-of-tree build (docs/maya.md) |
+| nemo       | 8082 | NemoChonk Nano 95B-A7B, NInfer-all out-of-tree engine (docs/nemo.md) |
 | open-terminal | 8000 | agent computer for Open WebUI; 127.0.0.1 only, no open port |
 
 Strata's GGUFs live in `/var/lib/llama/models/` (not in git — see
 `.gitignore`); Maya's models live in `/home/maya/models` (~245 GB measured for
 both model sets, on `nvme0n1p4`).
 
-**One big model at a time.** strata and Maya `Conflicts=` each other: the card
-and the 94 GB of RAM only hold one. Maya boots by default
+**One big model at a time.** strata, Maya and Nemo all `Conflicts=` each other:
+the card and the 94 GB of RAM only hold one. Maya boots by default
 (`services.strata.enable = false`); setting it to `true` gives strata the boot
-slot. Both units stay installed: `systemctl start strata` (or `maya`) is the
-one-command swap without a rebuild, and it stops the other. Expect minutes
+slot. All units stay installed: `systemctl start strata`, `maya` or `nemo` is the
+one-command swap without a rebuild, and it stops the others. Expect minutes
 either way: Maya's pinned expert tier is capped at
 58 GiB by `services.maya.ramTierMaxGb` (docs/maya.md §4.5 explains the number), it
 still wants the rest of the pool through the page cache, and it takes minutes to
@@ -60,7 +61,7 @@ hardware-configuration.nix    disk layout (nixos-generate-config)
 hosts/donnager/               host config: services, GPU, fans, firewall
 modules/git/                  shared /etc/gitconfig defaults (identity set per-user)
 modules/mcp-servers/          generic module: run MCP servers as hardened systemd services
-docs/                         per-service notes (cmp170hx, strata, maya,
+docs/                         per-service notes (cmp170hx, strata, maya, nemo,
                               open-terminal, phone audio)
 secrets/                      age-encrypted secrets (public keys only; blobs decrypt
                               at activation with the machine's SSH host key)
@@ -99,6 +100,7 @@ carries only their systemd units and a pinned setup script:
 | --- | --- | --- | --- |
 | strata | `/var/lib/strata/src` | the Strata repo's own `nix develop` | `hosts/donnager/strata.nix`, `/etc/strata/setup.sh` |
 | Project Maya | `/home/maya/src` (models in `/home/maya/models`) | `nix develop .#maya` (nvcc 13.4 for sm_80, gcc 13 host compiler) | `hosts/donnager/maya.nix`, `/etc/maya/setup.sh` |
+| NemoChonk Nano | `/var/lib/nemo` (model in `/var/lib/nemo/models`) | pinned prebuilt NInfer-all release | `hosts/donnager/nemo.nix`, `/etc/nemo/setup.sh` |
 
 ## Secrets (agenix)
 

@@ -13,6 +13,7 @@
     ./searx.nix
     ./strata.nix
     ./maya.nix
+    ./nemo.nix
     ./t2fanrd.nix
     ./caddy.nix
     ../../modules/git/default.nix
@@ -32,6 +33,11 @@
   # services.strata.enable = false only removes strata's wantedBy, not its unit.
   services.maya.enable = true;
   services.maya.fairSliceSeconds = 15; # MAYA_FAIR_SLICE_S for the server
+
+  # NemoChonk Nano (NInfer-all) on 8082 stays installed as a manual swap.
+  # `false` only drops its boot slot; `systemctl start nemo` still works and
+  # stops Maya/strata. Out-of-tree engine and model in /var/lib/nemo.
+  services.nemo.enable = false;
 
   # ---- Boot ----------------------------------------------------------------
   boot.loader.systemd-boot.enable = true;
@@ -74,7 +80,7 @@
   # NixOS's firewall has no per-port source restriction, so per-source
   # lockdown would mean switching to the nftables backend + custom
   # ruleset — not worth it on a NATed single-LAN box.
-  networking.firewall.allowedTCPPorts = [ 22 3000 4242 8001 8888 8080 8081 ];
+  networking.firewall.allowedTCPPorts = [ 22 3000 4242 8001 8888 8080 8081 8082 ];
 
   # ---- Headless / SSH ------------------------------------------------------
   services.openssh = {

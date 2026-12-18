@@ -81,7 +81,7 @@ in
 
         : "''${OPENAI_API_KEY:?missing OPENAI_API_KEY from the agenix EnvironmentFile}"
 
-        LOADER="${pkgs.glibc}/lib/ld-linux-x86-64.so.2"
+        LOADER="/var/lib/nemo/ninfer/ld-linux-x86-64.so.2"
         LIBPATH="/var/lib/nemo/ninfer/backends/cuda13:${pkgs.stdenv.cc.cc.lib}/lib:${pkgs.zlib}/lib"
 
         exec "$LOADER" --library-path "$LIBPATH" \
@@ -102,7 +102,7 @@ in
         #!${pkgs.bash}/bin/bash
         set -euo pipefail
 
-        LOADER="${pkgs.glibc}/lib/ld-linux-x86-64.so.2"
+        LOADER="/var/lib/nemo/ninfer/ld-linux-x86-64.so.2"
         LIBPATH="/var/lib/nemo/ninfer/backends/cuda13:${pkgs.stdenv.cc.cc.lib}/lib:${pkgs.zlib}/lib"
         MODEL="/var/lib/nemo/models/NemoChonk-Nano-95B-A7B-Preview-MXFP4-ninferall-v4.ninfer"
 

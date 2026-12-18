@@ -18,6 +18,11 @@ MODEL_FILE="NemoChonk-Nano-95B-A7B-Preview-MXFP4-ninferall-v4.ninfer"
 MODEL_SHA="338618b4d8ea0ba27971d6a056d34973370f1146a64d50aefc6ea2430c1f4792"
 MODEL_URL="https://huggingface.co/${MODEL_REPO}/resolve/main/${MODEL_FILE}?download=true"
 
+# NInfer's launcher finds its backends/ directory relative to /proc/self/exe.
+# A copy of the Nix loader must therefore live beside the launchers; using a
+# symlink here would resolve back to the Nix store directory.
+LOADER_SRC="/nix/store/pqyiidz5mi73wv5f91d48s9plcqyj5bz-glibc-2.44-57/lib/ld-linux-x86-64.so.2"
+
 if systemctl is-active --quiet nemo.service 2>/dev/null; then
   echo "stop nemo.service before replacing the engine or model" >&2
   exit 1
@@ -53,6 +58,8 @@ fi
 rm -rf "$install_dir"
 mv "$extracted" "$install_dir"
 ln -sfn "$install_dir" "$BASE/ninfer"
+[ -f "$LOADER_SRC" ] || { echo "Nix glibc loader missing: $LOADER_SRC" >&2; exit 1; }
+install -m 0755 "$LOADER_SRC" "$install_dir/ld-linux-x86-64.so.2"
 
 # The release config is copied into /var/lib/nemo, not /etc, so Nix owns only
 # the run/setup scripts and does not fight a hand-edited model config.

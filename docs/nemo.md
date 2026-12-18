@@ -55,9 +55,11 @@ The setup script verifies the NInfer release archive against its published
 SHA-256 and the model artifact against the Hugging Face LFS oid.
 
 NInfer's binaries are generic-linux ELFs; `/etc/nemo/run.sh` and
-`/etc/nemo/cli.sh` launch them through the Nix glibc loader because NixOS only
-provides a stub at `/lib64/ld-linux-x86-64.so.2`. Use the wrappers rather than
-calling the binaries directly.
+`/etc/nemo/cli.sh` launch them through a copy of the Nix glibc loader placed
+in `/var/lib/nemo/ninfer`. The copy has to sit beside the launchers because the
+NInfer launcher finds `backends/` relative to `/proc/self/exe`; invoking the
+loader directly from `/nix/store` makes it look in the wrong directory. Use
+the wrappers rather than calling the binaries directly.
 
 Smoke test before starting the server:
 

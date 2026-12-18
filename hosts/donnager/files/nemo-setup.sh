@@ -25,6 +25,10 @@ fi
 
 mkdir -p "$CACHE" "$CONFIG_DIR" "$MODEL_DIR"
 
+# find(1) cannot restore an inaccessible caller cwd when run as nemo via sudo
+# from /home/antoine. Put the script in its own workspace before using it.
+cd "$BASE"
+
 # Download and verify the pinned NInfer release archive.
 archive="$CACHE/$NINFER_ARCHIVE"
 if [ ! -f "$archive" ] || ! printf '%s  %s\n' "$NINFER_SHA" "$archive" | sha256sum -c --quiet -; then

@@ -91,7 +91,7 @@ in
           --port 8082 \
           --model-id nemochonk-nano \
           --expert-residency host \
-          --max-context 65536 \
+          --max-context 1048576 \
           --api-key "$OPENAI_API_KEY"
       '';
       mode = "0755";

@@ -107,8 +107,10 @@ journalctl -u nemo -n 100
 
 ## Memory and context
 
-- Start at 65536 tokens. NInfer documents a 65,536-token test; the source
-  model's 1M window is not validated in this engine.
+- Configured at 1,048,576 tokens, four times the model's native 262,144.
+  NInfer accepts this with plain RoPE; Mistral 5 Nano refuses `--rope-yarn`.
+  Quality beyond the native window is not validated, so expect degradation
+  on long prompts. Keep `--expert-residency host`.
 - `--expert-residency host` is the safe baseline. `device` keeps about 51.7 GiB
   of text weights on the card before context, workspace, vision and drafter,
   so it may fit only at small contexts. Benchmark before changing the default.

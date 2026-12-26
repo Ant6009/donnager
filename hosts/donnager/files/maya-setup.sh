@@ -42,7 +42,7 @@ KEY_FILE=$HOME_DIR/maya-api.key  # never in git; the key order below reuses it
 FLAKE_LOCAL=$HOME_DIR/flake      # copies of $FLAKE's flake.nix + flake.lock, for its devShell only
 HY4_MODEL=hy4.1-flash-maya-xs  # Hy4.1-Flash Maya-XS; keep XS for this 64 GiB card
 QWEN_MODEL=cyber-frost           # peasantsmith's Q5_K/IQ4_NL GGUF: 84 GiB held
-CONTEXT=""                       # empty: Maya picks the context that fits the card
+CONTEXT=524288                   # 512K: q8 KV rows cost about 4.7 GiB on this 64 GiB card
 
 mkdir -p "$HOME_DIR" "$MODELS"
 

@@ -1,4 +1,4 @@
-# Project Maya (Hy4-Flash + Qwen-3.8-Flash-Next) as a systemd service.
+# Project Maya (Hy4.1-Flash + Qwen-3.8-Flash-Next) as a systemd service.
 #
 # Like strata, the engine, its venv and its models live OUT of the Nix tree in
 # /home/maya (one-time clone + build, docs/maya.md §4.2); only this unit, the
@@ -43,12 +43,10 @@ let
 
       startConfig = lib.mkOption {
         type = lib.types.str;
-        # Both setups write model_name "hy4-flash", the API model name.
-        # Measured on donnager 2026-11-20 on the same 170HX: Maya-XS 37.9 tok/s
-        # decode (maya-bench.txt) vs Maya-M 9.1 tok/s with 4,879 of 20,992
-        # routed experts on the CPU lane over gen2 x4 PCIe. XS is the default
-        # for speed; set services.maya.startConfig to go back to Maya-M.
-        default = "maya-hy4-flash-maya-xs.json";
+        # The Hy4.1 setup writes model_name "hy4.1-flash", the API model name.
+        # Keep Maya-XS as the conservative default for this 64 GiB CMP 170HX;
+        # set services.maya.startConfig to another Hy4.1 size if needed.
+        default = "maya-hy4.1-flash-maya-xs.json";
         description = ''
           Which per-model config the unit boots with. Maya names them
           maya-<setup model>.json, not maya-<model name>.json, so check what the
@@ -163,7 +161,7 @@ let
     in
     lib.mkIf cfg.enable {
       systemd.services.maya = {
-        description = "Project Maya inference engine (Hy4-Flash / Qwen-3.8-Flash-Next, port 8080)";
+        description = "Project Maya inference engine (Hy4.1-Flash / Qwen-3.8-Flash-Next, port 8080)";
         # Boot slot: services.strata.enable = true owns it, false hands it to
         # Maya. services.maya.enable only installs the unit. Both engines stay
         # startable by hand; `systemctl start maya` stops strata and vice versa.

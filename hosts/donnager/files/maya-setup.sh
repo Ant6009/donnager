@@ -32,7 +32,7 @@ trap '' INT
 
 FLAKE=/etc/nixos                 # donnager's checkout of this repo (its devShell is what we want)
 REPO=https://github.com/mw00/project-maya.git
-REV=v1.1.93                      # tag v1.1.93, 4c85ea5bbf54 (2026-12-03)
+REV=v1.2.43                      # Project Maya with Hy4.1-Flash
 HOME_DIR=/home/maya
 SRC=$HOME_DIR/src
 MODELS=$HOME_DIR/models
@@ -40,7 +40,7 @@ PORT=8080
 HOST=0.0.0.0                     # reachable from rocinante; 8080 is opened in default.nix
 KEY_FILE=$HOME_DIR/maya-api.key  # never in git; the key order below reuses it
 FLAKE_LOCAL=$HOME_DIR/flake      # copies of $FLAKE's flake.nix + flake.lock, for its devShell only
-HY4_MODEL=hy4-flash-maya-xs      # measured faster here than Maya-M (37.9 vs 9.1 tok/s)
+HY4_MODEL=hy4.1-flash-maya-xs  # Hy4.1-Flash Maya-XS; keep XS for this 64 GiB card
 QWEN_MODEL=cyber-frost           # peasantsmith's Q5_K/IQ4_NL GGUF: 84 GiB held
 CONTEXT=""                       # empty: Maya picks the context that fits the card
 
@@ -73,8 +73,9 @@ if [ ! -d "$SRC/.git" ]; then
   git clone "$REPO" "$SRC"
   ( cd "$SRC" && git checkout "$REV" )
 else
-  echo "checkout exists: $( cd "$SRC" && git describe --tags 2>/dev/null || git rev-parse --short HEAD )"
-  echo "  update with:  cd $SRC && git fetch && git checkout <tag>   (then ./maya.sh re-builds only what changed)"
+  echo "updating existing checkout to $REV"
+  git -C "$SRC" fetch --tags "$REPO"
+  git -C "$SRC" checkout "$REV"
 fi
 
 cd "$SRC"
@@ -117,7 +118,7 @@ if [ -z "$KEY" ]; then
   echo "add it to rocinante:~/.pi/agent/auth.json as {\"maya\":{\"type\":\"api_key\",\"key\":\"...\"}}"
 fi
 
-# --- model 1: Hy4-Flash (Maya-M) -------------------------------------------
+# --- model 1: Hy4.1-Flash (Maya-XS) ----------------------------------------
 # --yes takes the recommended answers; --download-model is what actually lets
 # it start the ~132 GB download; --no-start ends the setup without launching the
 # dashboard (without it the setup starts Maya in the foreground and the script
@@ -127,8 +128,8 @@ fi
 # "`on` = draft with it, `off` = without it - both skip the measuring"). Measured
 # here: that measurement loaded 112 GB of CYBER-FROST while strata still held
 # 54.7 GB of RAM and 50 GB of the card, and 7 GB of RAM was left.
-# Maya names the config after the setup model: hy4-flash-maya-xs wrote
-# maya-hy4-flash-maya-xs.json, whose own model_name is "hy4-flash".
+# Maya names the config after the setup model: hy4.1-flash-maya-xs wrote
+# maya-hy4.1-flash-maya-xs.json, whose own model_name is "hy4.1-flash".
 echo "=== setup: $HY4_MODEL"
 hy4_setup() {
   if [ -n "$CONTEXT" ]; then
@@ -226,7 +227,7 @@ done
 
 cat <<EOF
 next steps
-  cd $SRC && ./maya.sh --config maya-hy4-flash-maya-m.json   # start it by hand first, watch the load lines
+  cd $SRC && ./maya.sh --config maya-hy4.1-flash-maya-xs.json   # start it by hand first, watch the load lines
   curl -s -H "Authorization: Bearer \$KEY" http://127.0.0.1:$PORT/v1/models
   ls -l $MODELS                                               # Hy4 Maya-M ~141G, CYBER-FROST ~113G
   nvidia-smi --query-gpu=memory.used,memory.free --format=csv

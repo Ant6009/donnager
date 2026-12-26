@@ -27,7 +27,7 @@
   # still works (docs/strata.md). Out-of-tree build in /var/lib/strata.
   services.strata.enable = false;
 
-  # Project Maya (Hy4-Flash Maya-XS + Qwen-3.8-Flash-Next CYBER-FROST) on
+  # Project Maya (Hy4.1-Flash Maya-XS + Qwen-3.8-Flash-Next CYBER-FROST) on
   # 8080: one engine, both models, switched by model name (docs/maya.md §4.4).
   # Out-of-tree build in /home/maya. Maya owns the boot slot now;
   # services.strata.enable = false only removes strata's wantedBy, not its unit.
@@ -221,7 +221,7 @@ bind = "0.0.0.0:4242"
 
 [llm]
 base_url = "http://127.0.0.1:8080/v1"
-model = "hy4-flash"
+model = "hy4.1-flash"
 context_window = 32768
 
 [search]
